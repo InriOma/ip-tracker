@@ -10,6 +10,7 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [popupMessage, setPopupMessage] = useState<string | null>(null);
+  const [pendingSaveIP, setPendingSaveIP] = useState<IPQuery | null>(null);
 
   useEffect(() => {
     loadHistory();
@@ -33,24 +34,48 @@ function App() {
     setError(null);
     setPopupMessage(null);
     try {
-      const response = await consultIP(ip);
+      const response = await consultIP(ip, false);
       
       if (response.exists) {
         setPopupMessage(`IP ${response.data.ip} Ya existe en la base de datos.`);
+        await loadHistory();
+        setSelectedIP({ ...response.data, is_saved: true });
+      } else if (response.saved === false) {
+        // It's a new IP that hasn't been saved.
+        const newIP = { ...response.data, is_saved: false };
+        setHistory(prev => [newIP, ...prev.filter(item => item.ip !== newIP.ip)]);
+        setSelectedIP(newIP);
+        setPendingSaveIP(newIP);
+      } else {
+        // Fallback if saved for some reason
+        await loadHistory();
+        setSelectedIP({ ...response.data, is_saved: true });
       }
-
-      // Refresh list to show new item at top (or just re-fetch)
-      await loadHistory();
-      
-      // Select the new/found IP
-      const found = history.find(item => item.ip === response.data.ip) || response.data;
-      setSelectedIP(found);
 
     } catch (err: any) {
       console.error(err);
       setError(err.response?.data?.error || "No se pudieron obtener los datos de IP.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSaveConfirmed = async () => {
+    if (!pendingSaveIP) return;
+    setLoading(true);
+    try {
+      const response = await consultIP(pendingSaveIP.ip, true);
+      if (response.saved || response.exists) {
+        setPopupMessage(`IP ${pendingSaveIP.ip} guardada en temporal de BD correctamente.`);
+        await loadHistory();
+        setSelectedIP({ ...response.data, is_saved: true });
+      }
+    } catch(err: any) {
+      console.error(err);
+      setError("Error al guardar la IP.");
+    } finally {
+      setLoading(false);
+      setPendingSaveIP(null);
     }
   };
 
@@ -90,6 +115,34 @@ function App() {
               <span>ℹ️</span>
               <p>{popupMessage}</p>
               <button onClick={() => setPopupMessage(null)} className="ml-4 hover:text-gray-200">✕</button>
+            </div>
+          </div>
+        )}
+
+        {pendingSaveIP && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm">
+            <div className="bg-white p-8 rounded-2xl shadow-2xl max-w-md w-full text-center transform transition-all mx-4">
+              <div className="text-5xl mb-4">💾</div>
+              <h3 className="text-2xl font-bold mb-2 text-gray-800">¿Guardar IP?</h3>
+              <p className="mb-8 text-gray-600">
+                La IP <strong className="text-blue-600">{pendingSaveIP.ip}</strong> ha sido consultada. ¿Deseas guardarla en la base de datos para el historial?
+              </p>
+              <div className="flex flex-col sm:flex-row justify-center gap-4">
+                <button 
+                  onClick={() => setPendingSaveIP(null)} 
+                  className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-800 px-6 py-3 rounded-xl font-semibold transition-colors"
+                  disabled={loading}
+                >
+                  No, gracias
+                </button>
+                <button 
+                  onClick={handleSaveConfirmed} 
+                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-xl font-semibold shadow-lg shadow-blue-200 transition-colors flex justify-center items-center"
+                  disabled={loading}
+                >
+                  {loading ? 'Guardando...' : 'Sí, Guardar'}
+                </button>
+              </div>
             </div>
           </div>
         )}

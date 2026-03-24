@@ -36,6 +36,7 @@ const HistoryTable: React.FC<HistoryTableProps> = ({ data, onDelete, onRowClick,
                             <th scope="col" className="px-6 py-3">Ciudad</th>
                             <th scope="col" className="px-6 py-3">ISP</th>
                             <th scope="col" className="px-6 py-3">Amenaza</th>
+                            <th scope="col" className="px-6 py-3">Estado BD</th>
                             <th scope="col" className="px-6 py-3">Acciones</th>
                         </tr>
                     </thead>
@@ -57,12 +58,23 @@ const HistoryTable: React.FC<HistoryTableProps> = ({ data, onDelete, onRowClick,
                                         </span>
                                     </td>
                                     <td className="px-6 py-4">
-                                        <button 
-                                            onClick={(e) => { e.stopPropagation(); onDelete(item.id); }}
-                                            className="font-medium text-red-600 hover:underline"
-                                        >
-                                            Eliminar
-                                        </button>
+                                        {item.is_saved ? (
+                                            <span className="px-2 py-1 bg-green-100 text-green-800 rounded-full text-xs font-semibold border border-green-200 shadow-sm">Guardado</span>
+                                        ) : (
+                                            <span className="px-2 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs font-semibold border border-yellow-200 shadow-sm animate-pulse">No Guardado</span>
+                                        )}
+                                    </td>
+                                    <td className="px-6 py-4">
+                                        {item.is_saved ? (
+                                            <button 
+                                                onClick={(e) => { e.stopPropagation(); onDelete(item.id); }}
+                                                className="font-medium text-red-600 hover:text-red-800 transition-colors bg-red-50 hover:bg-red-100 px-3 py-1 rounded-md"
+                                            >
+                                                Eliminar
+                                            </button>
+                                        ) : (
+                                            <span className="text-gray-400 text-xs italic">Temporal</span>
+                                        )}
                                     </td>
                                 </tr>
                             ))

@@ -24,6 +24,7 @@ class IPQueryListCreateView(APIView):
 
     def post(self, request):
         ip_address = request.data.get('ip')
+        save_to_db = request.data.get('save', False)
         
         if not ip_address:
             return Response({"error": "IP address is required"}, status=status.HTTP_400_BAD_REQUEST)
@@ -50,15 +51,28 @@ class IPQueryListCreateView(APIView):
             
             # Handle cases where IPAPI doesn't return key data (e.g. for reserved IPs)
             if not ip_info.get('ip'):
-                 return Response({"error": "IPAPI did not return valid data for this IP"}, status=status.HTTP_404_NOT_FOUND)
+                 return Response({"error": "IPAPI no devolvió datos válidos para esta IP."}, status=status.HTTP_404_NOT_FOUND)
 
-            # 3. Save to DB
-            serializer = IPQuerySerializer(data=ip_info)
-            if serializer.is_valid():
-                serializer.save()
-                return Response(serializer.data, status=status.HTTP_201_CREATED)
+            # 3. Save to DB conditionally
+            if save_to_db:
+                serializer = IPQuerySerializer(data=ip_info)
+                if serializer.is_valid():
+                    serializer.save()
+                    return Response({
+                        "data": serializer.data,
+                        "exists": False,
+                        "saved": True
+                    }, status=status.HTTP_201_CREATED)
+                else:
+                    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
             else:
-                return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+                import time
+                ip_info['id'] = -int(time.time() * 1000)  # Fake negative ID to avoid collision
+                return Response({
+                    "data": ip_info,
+                    "exists": False,
+                    "saved": False
+                }, status=status.HTTP_200_OK)
 
         except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
