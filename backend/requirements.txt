@@ -3,3 +3,5 @@ djangorestframework
 django-cors-headers
 requests
 python-dotenv
+drf-yasg
+setuptools
